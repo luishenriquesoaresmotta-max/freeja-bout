@@ -1,7 +1,11 @@
 import os
+import logging
 import requests
 from flask import Flask, request
 from anthropic import Anthropic
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger(__name__)
 
 app = Flask(__name__)
 client = Anthropic()
@@ -79,7 +83,8 @@ def enviar_mensagem(destinatario_id, texto):
         "message": {"text": texto},
     }
     params = {"access_token": PAGE_ACCESS_TOKEN}
-    requests.post(url, json=payload, params=params)
+    r = requests.post(url, json=payload, params=params)
+    log.info("FB send status=%s body=%s", r.status_code, r.text)
 
 
 @app.route("/webhook", methods=["GET"])
@@ -106,9 +111,11 @@ def receber_mensagem():
                     texto_usuario = evento["message"]["text"]
 
                     try:
+                        log.info("Mensagem recebida de %s: %s", sender_id, texto_usuario)
                         resposta = responder_claude(sender_id, texto_usuario)
                         enviar_mensagem(sender_id, resposta)
-                    except Exception:
+                    except Exception as e:
+                        log.error("Erro ao processar mensagem: %s", e)
                         enviar_mensagem(
                             sender_id,
                             "Oi! Tive um probleminha técnico aqui. Pode repetir sua mensagem? 😊",
